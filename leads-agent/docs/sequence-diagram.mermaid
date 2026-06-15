@@ -1,0 +1,54 @@
+sequenceDiagram
+    actor User
+    participant FE as 前端
+    participant API as FastAPI
+    participant Agent as Agent编排
+    participant Search as 搜索服务
+    participant Scraper as 爬虫服务
+    participant LLM as LLM服务
+    participant DB as SQLite
+
+    User->>FE: 输入搜索条件（国家/行业/关键词）
+    FE->>API: POST /leads/search
+    API->>Agent: search_leads(params)
+    Agent->>Search: google_search(keywords, country)
+    Search-->>Agent: 搜索结果列表
+    Agent->>DB: 批量写入 leads 表
+    Agent-->>API: 返回线索列表
+    API-->>FE: 展示线索卡片
+
+    User->>FE: 点击"背调"按钮
+    FE->>API: POST /leads/{id}/investigate
+    API->>Agent: investigate_lead(lead_id)
+    Agent->>Scraper: scrape_website(lead.website)
+    Scraper->>Scraper: Playwright 爬取官网
+    Scraper-->>Agent: 页面原始内容
+    Agent->>LLM: extract_company_info(raw_content)
+    LLM-->>Agent: 结构化公司信息
+    Agent->>DB: 写入 companies 表
+    Agent-->>API: 返回背调报告
+    API-->>FE: 展示背调报告
+
+    User->>FE: 点击"生成开发信"
+    FE->>API: POST /leads/{id}/generate-email
+    API->>Agent: generate_email(lead_id, profile_id, tone)
+    Agent->>DB: 读取 company + product_profile
+    Agent->>LLM: generate_cold_email(company_info, product_info, tone)
+    LLM-->>Agent: 开发信内容（subject + body）
+    Agent->>DB: 写入 email_drafts 表
+    Agent-->>API: 返回开发信
+    API-->>FE: 展示开发信编辑器
+
+    User->>FE: 编辑并确认开发信，标记客户为"已发信"
+    FE->>API: PATCH /leads/{id} {status: "contacted"}
+    FE->>API: PUT /email-drafts/{id} {body: edited_body}
+
+    User->>FE: 设置跟进提醒
+    FE->>API: POST /leads/{id}/follow-ups {scheduled_at, note}
+    API->>DB: 写入 follow_ups 表
+    API->>Agent: schedule_reminder(follow_up_id, scheduled_at)
+    Agent-->>API: 调度确认
+
+    Note over Agent,DB: APScheduler 到期触发
+    Agent->>DB: 创建 notification 记录
+    Agent-->>FE: 轮询 通知推送

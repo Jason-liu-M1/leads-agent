@@ -1,0 +1,113 @@
+classDiagram
+    class Lead {
+        +int id
+        +str company_name
+        +str website
+        +str country
+        +str industry
+        +str source_url
+        +str linkedin_url
+        +str status
+        +datetime created_at
+        +datetime updated_at
+    }
+
+    class Company {
+        +int id
+        +int lead_id
+        +str overview
+        +str products
+        +str scale
+        +str headquarters
+        +str founded_year
+        +str key_contacts
+        +str raw_report
+        +datetime scraped_at
+    }
+
+    class EmailDraft {
+        +int id
+        +int lead_id
+        +int product_profile_id
+        +str subject
+        +str body
+        +str tone
+        +str template_name
+        +datetime created_at
+    }
+
+    class FollowUp {
+        +int id
+        +int lead_id
+        +datetime scheduled_at
+        +str note
+        +bool is_completed
+        +datetime completed_at
+        +datetime created_at
+    }
+
+    class Notification {
+        +int id
+        +int lead_id
+        +int follow_up_id
+        +str message
+        +bool is_read
+        +datetime created_at
+    }
+
+    class ProductProfile {
+        +int id
+        +str company_name
+        +str description
+        +str main_products
+        +str advantages
+        +str target_markets
+        +bool is_default
+        +datetime created_at
+        +datetime updated_at
+    }
+
+    class SearchService {
+        +search(keywords, country, industry, max_results) List~dict~
+    }
+
+    class ScrapingService {
+        +scrape_website(url) str
+        +scrape_linkedin(url) str
+    }
+
+    class LLMService {
+        +extract_company_info(raw_content) dict
+        +generate_cold_email(company_info, product_info, tone) dict
+    }
+
+    class AgentService {
+        +search_leads(params) List~Lead~
+        +investigate_lead(lead_id) Company
+        +generate_email(lead_id, profile_id, tone) EmailDraft
+        +schedule_reminder(follow_up_id, scheduled_at) void
+    }
+
+    class CRMService {
+        +list_customers(status, page, page_size) dict
+        +update_status(lead_id, status) Lead
+        +get_customer_detail(lead_id) dict
+    }
+
+    class NotificationService {
+        +create_notification(lead_id, follow_up_id, message) Notification
+        +list_notifications() List~Notification~
+        +mark_read(notification_id) Notification
+        +get_unread_count() int
+    }
+
+    Lead "1" --> "0..1" Company : has
+    Lead "1" --> "0..*" EmailDraft : has
+    Lead "1" --> "0..*" FollowUp : has
+    Lead "1" --> "0..*" Notification : triggers
+    ProductProfile "1" --> "0..*" EmailDraft : used_in
+    FollowUp "1" --> "0..1" Notification : triggers
+
+    AgentService --> SearchService
+    AgentService --> ScrapingService
+    AgentService --> LLMService
